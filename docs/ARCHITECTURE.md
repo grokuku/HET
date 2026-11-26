@@ -1,8 +1,9 @@
 # HET — Architecture
 
 > **Provenance.** Ce document est issu de `docs/ARCHITECTURE.md` du dépôt
-> d'origine (expurgé, recentré sur le moteur). L'original reste dans ce dépôt
-> d'origine jusqu'à sa suppression ; il ne doit pas être cité ni repris ici.
+> d'origine (expurgé, recentré sur le moteur) ; il fait foi ici et remplace
+> l'original. L'implémentation C99 d'origine, elle, est **versionnée dans ce
+> dépôt** comme oracle gelé : voir `test3Dterminal/` et la section « L'oracle C ».
 > Les références de spec (`§…`) renvoient à ce document.
 
 ## Vue d'ensemble
@@ -188,7 +189,28 @@ en a besoin**, pas avant : natif via `cpal`, web via WebAudio. D'ici là :
    cellules.
 6. **Golden gelés** : la parité C↔Rust (FNV-1a sur le `CellBuffer`) est une
    valeur gelée ; une divergence est une régression, jamais à « régénérer ».
+   L'oracle C qui les définit est versionné ici, dans `test3Dterminal/`.
 7. **Aucun `unwrap`/`expect`** hors tests (`clippy::unwrap_used` deny).
+
+## L'oracle C (`test3Dterminal/`)
+
+L'implémentation C99 d'origine du moteur est versionnée **dans ce dépôt**, sous
+`test3Dterminal/`. Elle est **gelée** : c'est la référence immuable des goldens,
+on n'y touche pas.
+
+- **Hors workspace Cargo** (aucun `Cargo.toml`) et jamais construite par la CI :
+  elle se compile à la demande, dans son dossier — `make` (binaire de démo
+  `astre`), `make check` (tests `tests/render.c`), `make golden` (hashes).
+- `crates/het-core/tests/golden_c_parity.rs` **ne compile pas** le C : il
+  recalcule le FNV-1a côté Rust et le compare à cinq constantes gelées. Le C
+  n'est donc pas requis pour `cargo test`.
+- `test3Dterminal/tests/golden.c` rejoue le même scénario dans le C et imprime
+  les cinq hashes : c'est le seul usage de ce dossier — vérifier les constantes
+  de façon indépendante.
+- Une divergence est une **régression du portage Rust**, jamais une raison de
+  retoucher le C ni de « régénérer » les goldens.
+- Les artefacts de build (`*.o`, `astre`, `tests/render`, `tests/golden`) sont
+  ignorés par git.
 
 ## Gates CI
 
@@ -196,7 +218,7 @@ en a besoin**, pas avant : natif via `cpal`, web via WebAudio. D'ici là :
 
 | Job | Étapes |
 | --- | --- |
-| `rust` | `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` (les goldens ne requièrent **pas** `cc` ; `build-essential` est installé uniquement pour la régénération éventuelle de l'oracle) |
+| `rust` | `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` (les goldens ne requièrent **pas** `cc` ; `build-essential` est installé uniquement pour `make golden` sur l'oracle `test3Dterminal/`) |
 | `web` | toolchain wasm32 · Node 20 · `wasm-pack build --release --target web` (crate `het-demo`, `--out-dir` relatif au crate) · `npm ci` · `node tests/smoke.mjs` · `npm run typecheck` |
 
 Pas de publication crates.io en CI à ce stade (décision explicite requise).

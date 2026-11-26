@@ -1,15 +1,34 @@
-# Sorties Cargo
+# HET — fichiers volontairement absents du dépôt.
+# Rien ici ne doit être versionné : ce sont des sorties de build ou de la
+# configuration locale.
+
+# ------------------------------------------------------------------ Cargo
+# Sorties de compilation du workspace (toute la racine).
 /target/
 
-# Coquille web — sorties de build, jamais versionnées.
-web/node_modules/
-web/dist/
-web/pkg/
+# ------------------------------------------------------------------ web
+# Coquille web — sorties de build et dépendances, jamais versionnées.
+# `web/package-lock.json`, lui, EST versionné (requis par `npm ci` en CI).
+/web/node_modules/
+/web/dist/
+/web/pkg/
 
-# Registre Cargo local (voir .cargo/config.toml.exemple)
+# ------------------------------------------------------------- config locale
+# Registre Cargo local (patchs `[patch]`) — voir .cargo/config.toml.exemple.
+# La CI ne l'a pas : elle résout les dépendances publiées.
 /.cargo/config.toml
 
-# Divers
+# ------------------------------------------------- oracle C (test3Dterminal/)
+# L'oracle est versionné (sources gelées), ses artefacts ne le sont pas.
+# Noms produits par test3Dterminal/Makefile : `make`, `make check`, `make golden`.
+/test3Dterminal/*.o
+/test3Dterminal/astre
+/test3Dterminal/astre.exe
+/test3Dterminal/tests/render
+/test3Dterminal/tests/golden
+
+# ------------------------------------------------------------------- divers
 *.log
 *.rs.bk
 .DS_Store
+Thumbs.db

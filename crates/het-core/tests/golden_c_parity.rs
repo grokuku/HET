@@ -1,10 +1,10 @@
-//! Golden de parité C <-> Rust (docs/ARCHITECTURE.md §H.2 (a)).
+//! Golden de parité C <-> Rust (docs/ARCHITECTURE.md, « L'oracle C »).
 //!
-//! Référence : l'oracle C d'origine (`term3d.c`), **gelé** (oracle immuable, §I.4.3). Le C
-//! n'a pas été modifié : il a été **copié** dans `/tmp/astre-oracle/` avec le petit
-//! programme `golden.c` ci-dessous (qui n'utilise que l'API publique `term3d.h`),
-//! compilé par `cc -std=c99 -O2 -Wall -Wextra -Wpedantic -lm`, et exécuté pour
-//! produire les trois valeurs attendues ci-dessous.
+//! Référence : l'oracle C **gelé**, versionné dans ce dépôt sous `test3Dterminal/`
+//! (sources `term3d.c`/`term3d.h`, jamais modifiées). Ce test ne compile pas le C :
+//! il recalcule le hash côté Rust et le compare aux constantes ci-dessous.
+//! L'oracle ne sert qu'à **vérifier** ces constantes de façon indépendante, via
+//! `test3Dterminal/tests/golden.c` (même scénario, même fonction de hash).
 //!
 //! ## Cas déterministe (aucune horloge, aucun aléa)
 //!
@@ -28,14 +28,14 @@
 //!
 //! ## Régénération
 //!
+//! Le harnais est versionné : aucune copie manuelle n'est nécessaire.
+//!
 //! ```
-//! mkdir -p /tmp/astre-oracle && cd /tmp/astre-oracle
-//! cp <chemin-vers-l-oracle-c-d-origine>/term3d.{c,h} .
-//! # ... recopier golden.c depuis l'en-tête de ce fichier ...
-//! cc -std=c99 -O2 -o golden golden.c term3d.c -lm && ./golden
+//! make -C test3Dterminal golden
 //! ```
 //!
-//! Un diff non nul est une **régression** : le C ne doit pas être retouché (§I.4.3).
+//! Il imprime les cinq hashes avec la même fonction que ci-dessous ; un diff non nul
+//! est une **régression** du portage : le C ne doit pas être retouché.
 
 use het_core::cell::{CellBuffer, Mode};
 use het_core::hud::{self, Anchor};

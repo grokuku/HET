@@ -20,6 +20,9 @@ la version suit [SemVer](https://semver.org/lang/fr/) (tant que le projet est en
 - Coquille web TypeScript (WebGL2, sans framework) dans `web/` + smoke test
   `web/tests/smoke.mjs`.
 - Documentation : `README.md`, `docs/ARCHITECTURE.md` (recentré moteur).
+- Oracle C **gelé** `test3Dterminal/` (sources seules, hors workspace) : référence
+  immuable des goldens de parité, compilée à la demande (`make`, `make check`,
+  `make golden`) et jamais par la CI.
 - CI GitHub Actions (`.github/workflows/ci.yml`) : fmt, clippy `-D warnings`,
   tests workspace (dont goldens FNV-1a), build wasm + smoke + typecheck.
 - Métadonnées Cargo workspace (`homepage`, `documentation`, `keywords`,

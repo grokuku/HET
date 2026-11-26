@@ -34,6 +34,10 @@ Workspace Cargo à la racine du dépôt ; 6 crates :
 La coquille web TypeScript vit dans `web/` (ES modules, aucun framework, aucun
 bundler). Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) pour le détail.
 
+`test3Dterminal/` est l'**oracle C gelé** — l'implémentation C99 d'origine, hors
+workspace, qui sert uniquement de référence aux goldens de parité (compilée à la
+demande, jamais par la CI) : [test3Dterminal/README.md](test3Dterminal/README.md).
+
 ## Démarrage rapide
 
 ```sh
@@ -137,6 +141,8 @@ valeurs gelées : ne pas les « régénérer » pour faire passer une régressio
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture du moteur : crates,
-  trait `Scene`, pipeline de frame, ABI wasm, invariants, roadmap.
+  trait `Scene`, pipeline de frame, ABI wasm, invariants, oracle C, roadmap.
+- [test3Dterminal/README.md](test3Dterminal/README.md) — oracle C gelé : le
+  compilateur, le harnais `tests/golden.c` et la comparaison des hashes.
 - [web/README.md](web/README.md) — coquille web (WebGL2, smoke test, touches).
 - [CHANGELOG.md](CHANGELOG.md) — historique des versions.

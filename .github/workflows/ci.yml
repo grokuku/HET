@@ -28,8 +28,9 @@ jobs:
         run: rustup component add rustfmt clippy
 
       # Les tests « golden » de parité C <-> Rust ne compilent PAS le C : le hash FNV
-      # est calculé côté Rust (crates/het-core/tests/golden_c_parity.rs). `cc` n'est
-      # requis que pour RÉGÉNÉRER l'oracle C (voir l'en-tête du test). On installe
+      # est calculé côté Rust (crates/het-core/tests/golden_c_parity.rs). L'oracle C
+      # gelé est versionné dans test3Dterminal/ (hors workspace) ; `cc` n'est requis
+      # que pour `make golden` / `make check` dans ce dossier, à la demande. On installe
       # quand même build-essential pour documenter le paquet requis au besoin.
       - name: Install cc (régénération de l'oracle C uniquement)
         run: |
