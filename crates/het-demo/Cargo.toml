@@ -1,0 +1,19 @@
+[package]
+name = "het-demo"
+description = "Astre — RELAIS 07 : la démo du moteur HET (caméra orbitale, ciel, décor)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# `rlib` pour les tests hôtes, `cdylib` pour une éventuelle cible wasm.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+het-core.workspace = true
+
+[lints]
+workspace = true

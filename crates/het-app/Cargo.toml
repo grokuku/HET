@@ -1,0 +1,16 @@
+[package]
+name = "het-app"
+description = "HET — application du moteur (Sim, Renderer, HUD, Presenter, CLI)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+het-core.workspace = true
+het-demo.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "het-native"
+description = "HET — binaire natif (CLI, --snapshot) : lance la démo Astre — RELAIS 07."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# Le binaire s'appelle `het-demo` ; la crate est `het-native`.
+[[bin]]
+name = "het-demo"
+path = "src/main.rs"
+
+[dependencies]
+het-core.workspace = true
+het-app.workspace = true
+het-term.workspace = true
+
+[lints]
+workspace = true
