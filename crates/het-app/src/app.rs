@@ -18,6 +18,7 @@
 
 use het_core::{BufferError, CellBuffer, PixelSize, Renderer, ResizePolicy, SurfaceView};
 
+use crate::audio::AudioEvents;
 use crate::cli::Options;
 use crate::clock::{Clock, NullClock};
 use crate::input::{self, KeyCode};
@@ -25,12 +26,17 @@ use crate::metrics::{FrameMetrics, Metrics};
 use crate::orbit::Orbit;
 use crate::presenter::{PresentConfig, PresentOutcome, Presenter};
 use crate::render::{render_frame, RenderTimings};
+use crate::scene::{Scene, Tick};
 use crate::sim::{SceneState, Sim, Step};
 
-/// Application Astre : état complet d'une session de rendu.
+/// Application du moteur : état complet d'une session de rendu.
+///
+/// `S` est la [`Scene`] fournie par le jeu (ciel, décor, HUD de marque) ; le moteur
+/// apporte la simulation, l'orbite, le rendu et le chrome HUD.
 #[derive(Debug)]
-pub struct App {
+pub struct App<S: Scene> {
     options: Options,
+    scene: S,
     orbit: Orbit,
     sim: Sim,
     renderer: Renderer,
@@ -42,20 +48,22 @@ pub struct App {
     sim_us: u32,
 }
 
-impl App {
-    /// Construit l'application aux dimensions et à l'horloge des options.
+impl<S: Scene> App<S> {
+    /// Construit l'application aux dimensions et à l'horloge des options, avec la
+    /// scène `scene` fournie par le jeu.
     ///
     /// # Errors
     ///
     /// [`BufferError`] si `--size` viole les bornes du `CellBuffer` (dimension ou budget
     /// de 1 M cellules). La CLI les borne déjà à `1..=4096` : une erreur ici est un bug
     /// d'appelant, pas un cas utilisateur (§C.5.2).
-    pub fn new(options: Options) -> Result<Self, BufferError> {
+    pub fn new(options: Options, scene: S) -> Result<Self, BufferError> {
         let renderer = Renderer::new(options.cols, options.rows)?;
         let orbit = options.initial_orbit();
         let sim = Sim::new(options.tick_hz, SceneState::from_orbit(&orbit));
         Ok(Self {
             options,
+            scene,
             orbit,
             sim,
             renderer,
@@ -90,6 +98,17 @@ impl App {
     #[must_use]
     pub const fn sim(&self) -> &Sim {
         &self.sim
+    }
+
+    /// Scène fournie par le jeu (lecture).
+    #[must_use]
+    pub const fn scene(&self) -> &S {
+        &self.scene
+    }
+
+    /// Scène fournie par le jeu (écriture).
+    pub fn scene_mut(&mut self) -> &mut S {
+        &mut self.scene
     }
 
     /// Grille de cellules de la dernière image.
@@ -158,7 +177,26 @@ impl App {
         let step = self.sim.advance(frame_dt, &mut self.orbit);
         self.sim_us = u32::try_from(clock.now_us().saturating_sub(t0)).unwrap_or(u32::MAX);
         self.last_step = step;
+        // La scène est cadencée sur les pas de simulation, pas sur les frames.
+        let first = self.sim.ticks() - u64::from(step.steps);
+        for offset in 0..u64::from(step.steps) {
+            self.scene.tick(Tick {
+                dt: self.sim.dt(),
+                paused: self.orbit.paused,
+                index: first + offset,
+            });
+        }
         step
+    }
+
+    /// Vide les événements audio accumulés par la scène.
+    ///
+    /// Aucun backend audio n'est câblé dans le moteur : la coquille (natif/web) décide
+    /// quoi faire des événements (les jouer, les ignorer). Voir [`crate::audio`].
+    pub fn drain_audio(&mut self) -> AudioEvents {
+        let mut out = AudioEvents::default();
+        self.scene.drain_audio(&mut out);
+        out
     }
 
     /// État interpolé à rendre.
@@ -173,7 +211,14 @@ impl App {
     /// `sim_us` le coût de `Sim::advance` tel que mesuré par [`Self::advance`].
     pub fn render(&mut self, clock: &dyn Clock) -> RenderTimings {
         let state = self.sim.state();
-        let timings = render_frame(&mut self.renderer, &self.options, &self.orbit, state, clock);
+        let timings = render_frame(
+            &mut self.renderer,
+            &mut self.scene,
+            &self.options,
+            &self.orbit,
+            state,
+            clock,
+        );
 
         let mut m = FrameMetrics {
             tick_hz: self.sim.tick_hz(),
@@ -236,12 +281,20 @@ impl App {
     /// horloge, aucune présentation.
     ///
     /// C'est le chemin qui doit rester strictement déterministe (§H.2).
-    pub fn render_once(options: &Options) -> Result<Renderer, BufferError> {
+    pub fn render_once(options: &Options, scene: S) -> Result<Renderer, BufferError> {
         let mut renderer = Renderer::new(options.cols, options.rows)?;
         let orbit = options.initial_orbit();
         let state = SceneState::from_orbit(&orbit);
+        let mut scene = scene;
         // Horloge figée : un snapshot n'a pas de durées de phase, seulement une image.
-        render_frame(&mut renderer, options, &orbit, state, &NullClock);
+        render_frame(
+            &mut renderer,
+            &mut scene,
+            options,
+            &orbit,
+            state,
+            &NullClock,
+        );
         Ok(renderer)
     }
 }
@@ -255,6 +308,50 @@ mod tests {
     use het_core::{CellBuffer, Mode, Palette};
 
     use crate::clock::StdClock;
+    use crate::scene::Scene;
+
+    /// Scène de test minimale : un ciel dégradé (rend des glyphes non triviaux sans
+    /// dépendre d'aucun décor).
+    struct TestScene {
+        sky: GradientSky,
+    }
+
+    impl Default for TestScene {
+        fn default() -> Self {
+            Self { sky: GradientSky }
+        }
+    }
+
+    impl Scene for TestScene {
+        fn sky(&mut self) -> Option<&mut dyn het_core::Sky> {
+            Some(&mut self.sky)
+        }
+
+        fn compose(
+            &mut self,
+            _renderer: &mut het_core::Renderer,
+            _camera: het_core::Camera,
+            _seconds: f64,
+        ) {
+        }
+    }
+
+    struct GradientSky;
+
+    impl het_core::Sky for GradientSky {
+        fn sample(&mut self, ray: het_core::Vec3) -> u32 {
+            // Bruit déterministe haute fréquence : chaque cellule a un motif dense,
+            // ce qui garantit des glyphes non vides en ASCII comme en Braille.
+            let x = (ray.x * 8.0).floor() as i64 as u32;
+            let y = (ray.y * 8.0).floor() as i64 as u32;
+            let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77).rotate_left(13);
+            h ^= h >> 15;
+            h = h.wrapping_mul(0x2C1B_3C6D);
+            h ^= h >> 12;
+            let v = (h & 0xff).max(0x20);
+            (v << 16) | (v << 8) | v
+        }
+    }
 
     fn options() -> Options {
         Options {
@@ -289,7 +386,7 @@ mod tests {
 
     #[test]
     fn app_renders_a_non_trivial_frame() {
-        let mut app = App::new(options()).expect("app");
+        let mut app = App::new(options(), TestScene::default()).expect("app");
         app.render(&StdClock::new());
         let glyphs = app
             .cells()
@@ -302,14 +399,14 @@ mod tests {
 
     #[test]
     fn snapshot_path_is_deterministic() {
-        let a = App::render_once(&options()).expect("rendu 1");
-        let b = App::render_once(&options()).expect("rendu 2");
+        let a = App::render_once(&options(), TestScene::default()).expect("rendu 1");
+        let b = App::render_once(&options(), TestScene::default()).expect("rendu 2");
         assert_eq!(a.cells().cells(), b.cells().cells());
     }
 
     #[test]
     fn keys_are_applied_immediately() {
-        let mut app = App::new(options()).expect("app");
+        let mut app = App::new(options(), TestScene::default()).expect("app");
         app.render(&StdClock::new());
         let before = app.orbit().azimuth;
         assert!(app.apply_key(KeyCode::Left));
@@ -323,10 +420,13 @@ mod tests {
     /// test sensible à la régression « `resolve(options.mode)` au lieu de `orbit.mode` ».
     #[test]
     fn the_m_key_changes_the_rendered_cells() {
-        let mut app = App::new(Options {
-            hud: false,
-            ..options()
-        })
+        let mut app = App::new(
+            Options {
+                hud: false,
+                ..options()
+            },
+            TestScene::default(),
+        )
         .expect("app");
         let clock = StdClock::new();
         app.render(&clock);
@@ -356,14 +456,14 @@ mod tests {
 
     #[test]
     fn quit_key_stops_the_loop() {
-        let mut app = App::new(options()).expect("app");
+        let mut app = App::new(options(), TestScene::default()).expect("app");
         assert!(app.apply_key(KeyCode::Char('x')));
         assert!(!app.apply_key(KeyCode::Char('q')));
     }
 
     #[test]
     fn resize_preserves_and_reports_change() {
-        let mut app = App::new(options()).expect("app");
+        let mut app = App::new(options(), TestScene::default()).expect("app");
         assert!(!app.resize(40, 20).expect("no-op"));
         assert!(app.resize(60, 24).expect("resize"));
         assert_eq!(app.cells().cols(), 60);
@@ -374,7 +474,7 @@ mod tests {
     fn present_config_carries_the_palette() {
         let mut o = options();
         o.palette = Palette::Ansi256;
-        let app = App::new(o).expect("app");
+        let app = App::new(o, TestScene::default()).expect("app");
         assert_eq!(app.present_config().palette, Palette::Ansi256);
     }
 }

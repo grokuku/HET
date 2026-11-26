@@ -1,13 +1,13 @@
 //! # het-core
 //!
-//! Cœur du moteur Astre — port Rust de `test3Dterminal/term3d.c` (C-REF, gelé le
-//! 2026-11-24), conformément à `docs/ARCHITECTURE.md` §B.2 et §G.1.
+//! Cœur du moteur Astre — port Rust de l'oracle C d'origine (`term3d.c`, gelé le
+//! 2026-11-24, dépôt d'origine, non publié), conformément à `docs/ARCHITECTURE.md` §B.2 et §G.1.
 //!
 //! ## Contenu
 //!
 //! | Module | Origine C | Rôle |
 //! | --- | --- | --- |
-//! | [`camera`] | `demo.c:{camera_for,reset_camera,limit}` | caméra orbitale et constantes (déplacée de `het-demo` en P2) |
+//! | [`camera`] | `demo.c:{camera_for,reset_camera,limit}` (oracle C d'origine, non publié) | caméra orbitale et constantes (déplacée de `het-demo` en P2) |
 //! | [`math`] | `t3_vec`, `t3_rgb`, `t3_mix`, `clampf`, `dot`/`cross`/`unit` | vecteurs, couleurs, caméra, matrice 4x4 |
 //! | [`cell`] | `T3Cell`, `t3_resize`, `t3_cols`/`t3_rows`/`t3_cells` | `Cell`, `CellRect`, `CellBuffer`, dirty tiles |
 //! | [`clip`] | boucle de clipping de `t3_triangle` | Sutherland–Hodgman plan proche |
@@ -19,7 +19,7 @@
 //!
 //! ## Non porté (Phase 1)
 //!
-//! - `t3_import_rgb565` : réservé à `test3Dterminal/quake/`, hors périmètre (§G.1).
+//! - `t3_import_rgb565` : réservé à un usage privé, hors périmètre (§G.1) ; non porté.
 //! - Le ciel et le décor restent dans `het-demo` (Phase 2+). La caméra orbitale a été
 //!   déplacée ici en P2 pour casser le couplage inverse moteur→démo.
 //!

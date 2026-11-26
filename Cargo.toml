@@ -18,6 +18,11 @@ rust-version = "1.77"
 license = "MIT"
 authors = ["Holaf"]
 repository = "https://github.com/grokuku/HET"
+homepage = "https://github.com/grokuku/HET"
+documentation = "https://github.com/grokuku/HET/blob/main/docs/ARCHITECTURE.md"
+readme = "README.md"
+keywords = ["terminal", "ansi", "rendering", "game-engine", "wasm"]
+categories = ["graphics"]
 description = "HET — moteur de rendu terminal en Rust (braille/ANSI) ; inclut la démo Astre — RELAIS 07."
 
 [workspace.dependencies]
@@ -25,7 +30,9 @@ het-core = { path = "crates/het-core" }
 het-demo = { path = "crates/het-demo" }
 het-app = { path = "crates/het-app" }
 het-term = { path = "crates/het-term" }
-# §F.1 : `wasm-bindgen` est la SEULE dépendance d'`het-web` (cdylib wasm-pack).
+het-web = { path = "crates/het-web" }
+# §F.1 : `wasm-bindgen` est la SEULE dépendance wasm du workspace (shim `het-demo`,
+# rlib `het-web` pour `performance.now()`).
 # Version épinglée exactement : un désaccord crate/CLI produit des erreurs d'import
 # à l'exécution, illisibles (risque P3 de §I.1). `wasm-pack` 0.15.1 télécharge le
 # `wasm-bindgen-cli` correspondant au `Cargo.lock`.

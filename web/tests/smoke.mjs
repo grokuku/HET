@@ -16,10 +16,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import init, { App } from '../pkg/het_web.js';
+import init, { App } from '../pkg/het_demo.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const wasmPath = join(here, '..', 'pkg', 'het_web_bg.wasm');
+const wasmPath = join(here, '..', 'pkg', 'het_demo_bg.wasm');
 
 /** Bits de `App::frame` (miroir de `het_web::frame_bits`). */
 const RENDERED = 1 << 0;

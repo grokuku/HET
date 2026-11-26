@@ -1,9 +1,11 @@
-//! # het-web — cible **WASM** d'Astre (Phase 3)
+//! # het-web — moteur **WASM** générique d'HET
 //!
-//! `cdylib` + `rlib` pour `wasm-pack --target web`, conformément à
-//! `docs/ARCHITECTURE.md` §B.2, §C.3, §F. **Aucun appel DOM, aucun `web-sys`, aucun
-//! `js-sys`** : le GPU et le DOM sont pilotés par la coquille TypeScript (`web/`). Le
-//! seul import JS est `performance.now()` (horloge, cf. [`PlatformClock`]).
+//! `rlib` sans `#[wasm_bindgen]` : la crate fournit [`Engine<S>`], un moteur générique
+//! sur [`het_app::Scene`], consommé par tout hôte WASM (le shim `#[wasm_bindgen]` vit
+//! dans `het-demo`, qui nomme l'ABI exportée à la coquille TypeScript). **Aucun appel
+//! DOM, aucun `web-sys`, aucun `js-sys`** : le GPU et le DOM sont pilotés par la coquille
+//! TypeScript (`web/`). Le seul import JS est `performance.now()` (horloge, cf.
+//! [`PlatformClock`]).
 //!
 //! ## Réutilisation, pas duplication
 //!
@@ -12,11 +14,11 @@
 //! plat. Elle ajoute exactement trois choses :
 //!
 //! 1. la **géométrie de zoom** ([`het_core::zoom::fit`]) : `set_viewport_px` +
-//!    `set_cell_px` -> `cols`/`rows`/`cell_px`/`origin_px`, puis `App::resize` ;
+//!    `set_cell_px` -> `cols`/`rows`/`cell_px`/`origin_px`, puis `het_app::App::resize` ;
 //! 2. le **packing d'instances** 8 o par cellule (`fg | slot<<24`, `bg | flags<<24`) dans
 //!    un buffer lu en place par le présentateur TS (§F.3, zéro copie) ;
-//! 3. le **pont d'erreurs** : tout échec devient un message (`last_error`) ou un
-//!    `JsError`, jamais un panic qui traverserait la frontière.
+//! 3. le **pont d'erreurs** : tout échec devient un message (`last_error`) ou une
+//!    `Err(String)`, jamais un panic qui traverserait la frontière.
 //!
 //! ## Erreurs : état **récupérable**, documenté
 //!
@@ -27,13 +29,17 @@
 //! - toutes les entrées numériques sont validées et bornées (`now_ms` fini, viewport
 //!   `≤ 16384` px, `code` de touche borné, `dpr` déjà appliqué côté TS) ;
 //! - aucun `unwrap`/`expect` (lints du workspace), aucune indexation non vérifiée ;
-//! - une erreur pose un message dans [`App::last_error`], renvoie le bit
+//! - une erreur pose un message dans [`Engine::last_error`], renvoie le bit
 //!   [`frame_bits::ERROR`] et **laisse l'état sain** : aucune mutation partielle, la
 //!   frame suivante repart normalement. C'est le choix « récupérable » (l'autre option,
 //!   un état d'erreur définitif, rendrait service à personne : la seule erreur
 //!   réaliste est un appelant qui passe `NaN`).
 //!
 //! ## ABI (une lecture par frame)
+//!
+//! Les exports wasm (classe `App`, bits de retour, ordre du bloc [`PresentInfo`]) sont
+//! fournis par le shim `#[wasm_bindgen]` de `het-demo` ; la table ci-dessous décrit ce
+//! que l'hôte expose, une lecture par frame :
 //!
 //! | Export | Rôle |
 //! | --- | --- |
@@ -54,10 +60,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-use wasm_bindgen::prelude::*;
-
 use het_app::cli::Options;
-use het_app::{App as CoreApp, Clock, KeyCode};
+use het_app::{App as CoreApp, Clock, KeyCode, Scene};
 use het_core::{fit, Grid, PixelSize, ZOOM_LEVELS};
 
 pub mod abi;
@@ -102,13 +106,13 @@ pub mod key {
     pub const ESC: u32 = 27;
 }
 
-/// Application web complète : cœur Rust + géométrie de zoom + buffer d'instances.
+/// Moteur wasm générique : cœur Rust + géométrie de zoom + buffer d'instances.
 ///
-/// La coquille TypeScript ne voit que cette façade (`new App(json)`, puis `frame`).
-#[wasm_bindgen]
-pub struct App {
+/// L'hôte (coquille TypeScript via le shim de `het-demo`, tests, futur shell natif)
+/// ne voit que cette façade : `Engine::new(json, scene)`, puis `frame`.
+pub struct Engine<S: Scene> {
     /// Cœur réutilisé tel quel (`Sim`, `Renderer`, `FrameMetrics`, overlay).
-    core: CoreApp,
+    core: CoreApp<S>,
     /// Horloge de la cible (`performance.now()` en wasm, `Instant` sur l'hôte).
     clock: PlatformClock,
     /// Surface disponible, en pixels device.
@@ -135,17 +139,54 @@ pub struct App {
     last_bits: u32,
 }
 
-#[wasm_bindgen]
-impl App {
-    /// Construit l'application depuis une configuration JSON plate (`{}` = défauts).
+impl<S: Scene> Engine<S> {
+    /// Construit le moteur depuis une configuration JSON plate (`{}` = défauts) et une
+    /// scène fournie par l'hôte.
     ///
     /// # Errors
     ///
-    /// `JsError` si `config_json` n'est pas un objet JSON, ou si la grille initiale est
-    /// refusée par `CellBuffer` (bug d'appelant : les options par défaut sont valides).
-    #[wasm_bindgen(constructor)]
-    pub fn new(config_json: &str) -> Result<App, JsError> {
-        Self::build(config_json).map_err(|message| JsError::new(&message))
+    /// `Err(String)` si `config_json` n'est pas un objet JSON, ou si la grille initiale
+    /// est refusée par `CellBuffer` (bug d'appelant : les options par défaut sont
+    /// valides).
+    pub fn new(config_json: &str, scene: S) -> Result<Self, String> {
+        let config = config::parse(config_json)
+            .ok_or_else(|| "configuration invalide : objet JSON attendu".to_string())?;
+
+        let mut options = Options::default();
+        if let Some(hz) = config.tick_hz {
+            options.tick_hz = hz;
+        }
+        if let Some(mode) = config.mode {
+            options.mode = mode;
+        }
+        if let Some(hud) = config.hud {
+            options.hud = hud;
+        }
+
+        let core = CoreApp::new(options, scene).map_err(|e| {
+            format!(
+                "grille initiale {}x{} refusée : {e}",
+                options.cols, options.rows
+            )
+        })?;
+
+        let mut app = Self {
+            core,
+            clock: clock::platform_clock(),
+            avail: PixelSize::new(0, 0),
+            requested_cell_px: config.cell_px,
+            grid: None,
+            instances: Vec::new(),
+            info: PresentInfo::default(),
+            last_now_ms: None,
+            last_error: String::new(),
+            frame_index: 0,
+            needs_render: true,
+            quit_requested: false,
+            last_bits: 0,
+        };
+        app.sync_info(frame_bits::SKIPPED);
+        Ok(app)
     }
 
     /// Fixe la taille du canvas en pixels **device** (`css × devicePixelRatio`).
@@ -381,53 +422,6 @@ impl App {
     pub fn last_error(&self) -> String {
         self.last_error.clone()
     }
-}
-
-impl App {
-    /// Construction **sans** `JsError` : testable sur l'hôte.
-    ///
-    /// `JsError` ne peut pas être construit hors wasm (`wasm-bindgen` panique), donc
-    /// toute la validation vit ici et `App::new` ne fait que traduire le message.
-    fn build(config_json: &str) -> Result<App, String> {
-        let config = config::parse(config_json)
-            .ok_or_else(|| "configuration invalide : objet JSON attendu".to_string())?;
-
-        let mut options = Options::default();
-        if let Some(hz) = config.tick_hz {
-            options.tick_hz = hz;
-        }
-        if let Some(mode) = config.mode {
-            options.mode = mode;
-        }
-        if let Some(hud) = config.hud {
-            options.hud = hud;
-        }
-
-        let core = CoreApp::new(options).map_err(|e| {
-            format!(
-                "grille initiale {}x{} refusée : {e}",
-                options.cols, options.rows
-            )
-        })?;
-
-        let mut app = Self {
-            core,
-            clock: clock::platform_clock(),
-            avail: PixelSize::new(0, 0),
-            requested_cell_px: config.cell_px,
-            grid: None,
-            instances: Vec::new(),
-            info: PresentInfo::default(),
-            last_now_ms: None,
-            last_error: String::new(),
-            frame_index: 0,
-            needs_render: true,
-            quit_requested: false,
-            last_bits: 0,
-        };
-        app.sync_info(frame_bits::SKIPPED);
-        Ok(app)
-    }
 
     /// Applique un cran de zoom (`+1`/`-1`) et refait la géométrie.
     fn zoom(&mut self, delta: i8) {
@@ -527,8 +521,47 @@ mod tests {
 
     use super::*;
 
-    fn app(viewport: (u32, u32)) -> App {
-        let mut app = App::build(r#"{"cellPx":16}"#).unwrap();
+    /// Scène de test minimale : ciel dégradé déterministe (des glyphes non vides
+    /// partout, sans dépendre de `het-demo`).
+    #[derive(Default)]
+    struct TestScene {
+        sky: TestSky,
+    }
+
+    impl Scene for TestScene {
+        fn sky(&mut self) -> Option<&mut dyn het_core::Sky> {
+            Some(&mut self.sky)
+        }
+
+        fn compose(
+            &mut self,
+            _renderer: &mut het_core::Renderer,
+            _camera: het_core::Camera,
+            _seconds: f64,
+        ) {
+        }
+    }
+
+    #[derive(Default)]
+    struct TestSky;
+
+    impl het_core::Sky for TestSky {
+        fn sample(&mut self, ray: het_core::Vec3) -> u32 {
+            // Bruit déterministe haute fréquence (même construction que les tests
+            // de het-app) : chaque cellule a un motif dense.
+            let x = (ray.x * 8.0).floor() as i64 as u32;
+            let y = (ray.y * 8.0).floor() as i64 as u32;
+            let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77).rotate_left(13);
+            h ^= h >> 15;
+            h = h.wrapping_mul(0x2C1B_3C6D);
+            h ^= h >> 12;
+            let v = (h & 0xff).max(0x20);
+            (v << 16) | (v << 8) | v
+        }
+    }
+
+    fn app(viewport: (u32, u32)) -> Engine<TestScene> {
+        let mut app = Engine::new(r#"{"cellPx":16}"#, TestScene::default()).unwrap();
         app.set_viewport_px(viewport.0, viewport.1);
         app
     }
@@ -543,9 +576,9 @@ mod tests {
 
     #[test]
     fn new_accepts_an_empty_document() {
-        assert!(App::build("{}").is_ok());
-        assert!(App::build("").is_ok());
-        assert!(App::build("pas du json").is_err());
+        assert!(Engine::new("{}", TestScene::default()).is_ok());
+        assert!(Engine::new("", TestScene::default()).is_ok());
+        assert!(Engine::new("pas du json", TestScene::default()).is_err());
     }
 
     #[test]
@@ -563,7 +596,7 @@ mod tests {
 
     #[test]
     fn frame_before_viewport_is_skipped() {
-        let mut app = App::build("{}").unwrap();
+        let mut app = Engine::new("{}", TestScene::default()).unwrap();
         assert_eq!(app.frame(0.0) & frame_bits::SKIPPED, frame_bits::SKIPPED);
     }
 
@@ -688,7 +721,7 @@ mod tests {
     /// identique, seul le mode change.
     #[test]
     fn m_key_toggles_the_glyphs_in_the_instance_buffer() {
-        let mut app = App::build(r#"{"cellPx":16,"hud":false}"#).unwrap();
+        let mut app = Engine::new(r#"{"cellPx":16,"hud":false}"#, TestScene::default()).unwrap();
         app.set_viewport_px(640, 480);
         assert_eq!(app.frame(16.0) & frame_bits::RENDERED, frame_bits::RENDERED);
         let before = app.instances.clone();

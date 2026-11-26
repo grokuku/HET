@@ -4,7 +4,8 @@
 //! 6. renderer.begin(camera, full_rect, sky)   [t_begin]   (ciel par échantillon)
 //! 7. Scene::compose(renderer, camera, t)      [t_raster]
 //! 8. renderer.resolve(orbit.mode)             [t_resolve]
-//! 9. overlay(cells_mut, orbit, eye.y)         [t_hud]
+//! 9. Scene::hud(cells_mut, ctx)               [t_hud]     (HUD du jeu)
+//!    hud::chrome(cells_mut, ctx)                          (chrome moteur, par-dessus)
 //! ```
 //!
 //! `present` (étape 10) est **le seul** point de sortie : rien ici ne connaît le
@@ -13,13 +14,13 @@
 //! sur `wasm32-unknown-unknown` (cf. [`crate::clock`]).
 
 use het_core::{CellRect, Renderer};
-use het_demo::{compose, DemoSky};
 
 use crate::cli::Options;
 use crate::clock::Clock;
+use crate::hud;
 use crate::metrics::FrameMetrics;
 use crate::orbit::Orbit;
-use crate::overlay::overlay;
+use crate::scene::{HudContext, Scene};
 use crate::sim::SceneState;
 
 /// Microsecondes écoulées depuis `t0`, saturées sur `u32`.
@@ -58,8 +59,12 @@ impl RenderTimings {
 /// (`orbit.mode`, touché par `M`), et non `options.mode` : les options ne portent que la
 /// valeur **initiale** ([`Options::initial_orbit`]), un `--mode ascii` au démarrage ne
 /// devant pas figer le rendu.
-pub fn render_frame(
+///
+/// L'ordre HUD est contractuel : le HUD du jeu ([`Scene::hud`]) d'abord, le chrome
+/// moteur ([`hud::chrome`]) ensuite — le chrome est au-dessus.
+pub fn render_frame<S: Scene>(
     renderer: &mut Renderer,
+    scene: &mut S,
     options: &Options,
     orbit: &Orbit,
     state: SceneState,
@@ -70,11 +75,11 @@ pub fn render_frame(
     let rows = renderer.cells().rows();
 
     let t_begin = clock.now_us();
-    renderer.begin(camera, CellRect::full(cols, rows), Some(&mut DemoSky));
+    renderer.begin(camera, CellRect::full(cols, rows), scene.sky());
     let begin_us = micros(clock, t_begin);
 
     let t_raster = clock.now_us();
-    compose(renderer, camera, state.seconds);
+    scene.compose(renderer, camera, state.seconds);
     let raster_us = micros(clock, t_raster);
 
     let t_resolve = clock.now_us();
@@ -82,9 +87,17 @@ pub fn render_frame(
     let resolve_us = micros(clock, t_resolve);
 
     // Le HUD est dessiné dans les cellules (§D.6) : identique sur toutes les cibles.
+    // Le jeu d'abord, le chrome moteur par-dessus.
     let t_hud = clock.now_us();
     if orbit.hud || orbit.monitor || orbit.help {
-        overlay(renderer.cells_mut(), orbit, camera.eye.y);
+        let ctx = HudContext {
+            orbit,
+            eye_y: camera.eye.y,
+            cols,
+            rows,
+        };
+        scene.hud(renderer.cells_mut(), &ctx);
+        hud::chrome(renderer.cells_mut(), &ctx);
     }
     let hud_us = micros(clock, t_hud);
 
@@ -106,13 +119,44 @@ pub fn fill_grid_metrics(renderer: &Renderer, m: &mut FrameMetrics) {
 
 #[cfg(test)]
 mod tests {
-    // Voir het-demo : exception locale et justifiée pour le code de test.
+    // Voir het-core : exception locale et justifiée pour le code de test.
     #![allow(clippy::expect_used)]
 
     use super::*;
     use het_core::{CellBuffer, Mode};
 
     use crate::clock::NullClock;
+
+    /// Scène de test sans dépendance au décor : un ciel dégradé vertical, assez riche
+    /// pour différencier les résolutions ASCII et Braille.
+    struct TestScene {
+        sky: GradientSky,
+    }
+
+    impl Scene for TestScene {
+        fn sky(&mut self) -> Option<&mut dyn het_core::Sky> {
+            Some(&mut self.sky)
+        }
+
+        fn compose(&mut self, _renderer: &mut Renderer, _camera: het_core::Camera, _seconds: f64) {}
+    }
+
+    struct GradientSky;
+
+    impl het_core::Sky for GradientSky {
+        fn sample(&mut self, ray: het_core::Vec3) -> u32 {
+            // Bruit déterministe haute fréquence : chaque cellule reçoit un motif dense,
+            // ce qui garantit des glyphes non vides en ASCII comme en Braille.
+            let x = (ray.x * 8.0).floor() as i64 as u32;
+            let y = (ray.y * 8.0).floor() as i64 as u32;
+            let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77).rotate_left(13);
+            h ^= h >> 15;
+            h = h.wrapping_mul(0x2C1B_3C6D);
+            h ^= h >> 12;
+            let v = (h & 0xff).max(0x20);
+            (v << 16) | (v << 8) | v
+        }
+    }
 
     /// Hash FNV-1a 64 des cellules (même alimentation que `golden_c_parity.rs`).
     fn hash_cells(buf: &CellBuffer) -> u64 {
@@ -143,7 +187,15 @@ mod tests {
         let mut orbit = options.initial_orbit();
         orbit.mode = mode;
         let state = SceneState::from_orbit(&orbit);
-        render_frame(&mut renderer, &options, &orbit, state, &NullClock);
+        let mut scene = TestScene { sky: GradientSky };
+        render_frame(
+            &mut renderer,
+            &mut scene,
+            &options,
+            &orbit,
+            state,
+            &NullClock,
+        );
         hash_cells(renderer.cells())
     }
 
@@ -171,8 +223,10 @@ mod tests {
         let mut renderer = Renderer::new(options.cols, options.rows).expect("renderer");
         let orbit = options.initial_orbit();
         assert_eq!(orbit.mode, Mode::Ascii);
+        let mut scene = TestScene { sky: GradientSky };
         render_frame(
             &mut renderer,
+            &mut scene,
             &options,
             &orbit,
             SceneState::from_orbit(&orbit),

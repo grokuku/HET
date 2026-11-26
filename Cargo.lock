@@ -19,7 +19,6 @@ name = "het-app"
 version = "0.1.0"
 dependencies = [
  "het-core",
- "het-demo",
 ]
 
 [[package]]
@@ -30,7 +29,10 @@ version = "0.1.0"
 name = "het-demo"
 version = "0.1.0"
 dependencies = [
+ "het-app",
  "het-core",
+ "het-web",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -39,6 +41,7 @@ version = "0.1.0"
 dependencies = [
  "het-app",
  "het-core",
+ "het-demo",
  "het-term",
 ]
 

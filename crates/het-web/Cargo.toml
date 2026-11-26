@@ -1,6 +1,6 @@
 [package]
 name = "het-web"
-description = "HET — ABI WASM (cdylib, sans web-sys ni js-sys)."
+description = "HET — moteur générique (`Engine<S: Scene>`) partagé par les hôtes (rlib)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,17 +8,18 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
+# `rlib` seul : la crate n'est plus la cible wasm-pack depuis P5 (le shim
+# `#[wasm_bindgen]` vit dans `het-demo`, qui exporte la classe `App` du ABI web).
 [lib]
-# `cdylib` pour `wasm-pack --target web`, `rlib` pour pouvoir tester le crate sur l'hôte.
-crate-type = ["rlib", "cdylib"]
+crate-type = ["rlib"]
 
 # §B.5.2 : aucun `web-sys`, `js-sys` ni `wasm-bindgen-futures`. Le GPU et le DOM sont
 # pilotés par la coquille TypeScript (`web/src/presenter.ts`).
 [dependencies]
 het-core.workspace = true
 het-app.workspace = true
-# Seule dépendance externe : le pont wasm-bindgen (aucun `web-sys`, aucun `js-sys`,
-# aucune dépendance réseau). Le crate est aussi `rlib` pour être testable sur l'hôte.
+# Seule dépendance externe : `performance.now()` en wasm (cf. `clock.rs`). Aucun
+# `web-sys`, aucun `js-sys`, aucune dépendance réseau.
 wasm-bindgen.workspace = true
 
 [lints]

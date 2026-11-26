@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 het-core.workspace = true
 het-app.workspace = true
+het-demo.workspace = true
 het-term.workspace = true
 
 [lints]

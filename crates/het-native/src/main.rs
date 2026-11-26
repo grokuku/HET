@@ -24,8 +24,9 @@ use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use het_app::cli::{self, Command, Options, USAGE};
+use het_app::cli::{self, Command, Options};
 use het_app::{App, Clock, PresentOutcome, Presenter, StdClock};
+use het_demo::DemoScene;
 use het_term::{AlternateScreen, TerminalPresenter};
 
 /// Code de sortie d'une erreur d'exécution (parité C).
@@ -35,16 +36,17 @@ const EXIT_USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let usage = cli::usage("het-demo");
     let parsed = match cli::parse(args) {
         Ok(parsed) => parsed,
         Err(error) => {
             eprintln!("{}", error.message);
-            eprint!("{USAGE}");
+            eprint!("{usage}");
             return ExitCode::from(EXIT_USAGE);
         }
     };
     if parsed.command == Command::Help {
-        print!("{USAGE}");
+        print!("{usage}");
         return ExitCode::SUCCESS;
     }
 
@@ -64,7 +66,7 @@ fn main() -> ExitCode {
 ///
 /// Ne touche **ni** `isatty` **ni** `termios` (§H.5) : utilisable en CI, sans TTY.
 fn run_snapshot(options: &Options) -> Result<(), u8> {
-    let mut app = App::new(*options).map_err(|e| {
+    let mut app = App::new(*options, DemoScene::default()).map_err(|e| {
         eprintln!(
             "Impossible de creer une grille {}x{} : {e}",
             options.cols, options.rows
@@ -91,7 +93,7 @@ fn run_live(options: &Options) -> Result<(), u8> {
         EXIT_FAILURE
     })?;
 
-    let mut app = App::new(*options).map_err(|e| {
+    let mut app = App::new(*options, DemoScene::default()).map_err(|e| {
         eprintln!(
             "Impossible de creer une grille {}x{} : {e}",
             options.cols, options.rows

@@ -1,7 +1,9 @@
 //! # het-app
 //!
-//! Application Astre — port de `test3Dterminal/demo.c` (C-REF, gelé le 2026-11-24),
-//! conformément à `docs/ARCHITECTURE.md` §B.2, §C.3, §C.4, §D et §G.1/G.6.
+//! Application du moteur HET — le shell générique extrait de la démo Astre
+//! (port de `test3Dterminal/demo.c`, C-REF gelé le 2026-11-24), conformément à
+//! `docs/ARCHITECTURE.md` §B.2, §C.3, §C.4, §D et §G.1/G.6. Le contenu de la démo
+//! vit dans `het-demo` (scène, ciel, décor, marque) ; ici vit le moteur.
 //!
 //! ## Contenu
 //!
@@ -13,8 +15,10 @@
 //! | [`input`] | `demo.c:keypress` | `KeyCode -> Action -> apply`, table remappable |
 //! | [`sim`] | remplace `demo.c:{now,wait_frame,live}` | pas fixe, rattrapage borné, interpolation |
 //! | [`metrics`] | `demo.c:live` (fenêtre 0,5 s) | `FrameMetrics`, `built_fps`/`presented_fps`, ms par phase |
-//! | [`overlay`] | `demo.c:overlay` | HUD et panneaux, libellés contractuels (§G.4) |
-//! | [`render`] | `demo.c:render` | pipeline `begin -> compose -> resolve -> HUD` |
+//! | [`scene`] | `demo.c` (nouveauté) | trait [`Scene`] : le jeu fournit ciel, décor, HUD |
+//! | [`hud`] | `demo.c:overlay` (moitié générique) | chrome moteur : barre de touches, moniteur, aide |
+//! | [`audio`] | nouveau | seam audio : le jeu émet, le consommateur décide |
+//! | [`render`] | `demo.c:render` | pipeline `begin -> scene -> resolve -> HUD` |
 //! | [`presenter`] | §C.3 | trait `Presenter` + `PresentConfig`/`PresentOutcome` |
 //! | [`app`] | `demo.c:main`/`live` | orchestration sans horloge implicite |
 //!
@@ -33,23 +37,26 @@
 #![deny(missing_docs)]
 
 pub mod app;
+pub mod audio;
 pub mod cli;
 pub mod clock;
+pub mod hud;
 pub mod input;
 pub mod metrics;
 pub mod orbit;
-pub mod overlay;
 pub mod presenter;
 pub mod render;
+pub mod scene;
 pub mod sim;
 
 pub use app::App;
-pub use cli::{CliError, Command, Options, Parsed, USAGE};
+pub use audio::{AudioEvent, AudioEvents, AudioSink};
+pub use cli::{CliError, Command, Options, Parsed};
 pub use clock::{Clock, NullClock, StdClock};
 pub use input::{Action, InputMap, KeyCode};
 pub use metrics::{FrameMetrics, Metrics};
 pub use orbit::Orbit;
-pub use overlay::overlay;
 pub use presenter::{PresentConfig, PresentOutcome, Presenter};
 pub use render::{render_frame, RenderTimings};
+pub use scene::{HudContext, Scene, Tick};
 pub use sim::{SceneState, Sim, Step};

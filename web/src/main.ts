@@ -10,8 +10,8 @@
  * transpilation. Aucun framework CSS ni JS.
  */
 
-import init, { App } from '../pkg/het_web.js';
-import type { InitOutput } from '../pkg/het_web.js';
+import init, { App } from '../pkg/het_demo.js';
+import type { InitOutput } from '../pkg/het_demo.js';
 import { buildAtlas } from './atlas.js';
 import { attachInput } from './input.js';
 import { Presenter, readInfo } from './presenter.js';

@@ -7,7 +7,7 @@
 //!
 //! Les libellés du HUD (`" ASTRE "`, `"RELAIS 07  /  AIRE DE VOL"`, …) restent sans
 //! accents : ce sont eux que comparent les goldens texte, et le C n'autorisait que
-//! l'ASCII (`het-app::overlay`, Phase 2).
+//! l'ASCII (`het-app::hud`, phases 2-3).
 
 use crate::cell::{Cell, CellBuffer, CellRect};
 

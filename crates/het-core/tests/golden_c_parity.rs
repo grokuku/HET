@@ -1,6 +1,6 @@
 //! Golden de parité C <-> Rust (docs/ARCHITECTURE.md §H.2 (a)).
 //!
-//! Référence : `test3Dterminal/term3d.c`, **gelé** (oracle immuable, §I.4.3). Le C
+//! Référence : l'oracle C d'origine (`term3d.c`), **gelé** (oracle immuable, §I.4.3). Le C
 //! n'a pas été modifié : il a été **copié** dans `/tmp/astre-oracle/` avec le petit
 //! programme `golden.c` ci-dessous (qui n'utilise que l'API publique `term3d.h`),
 //! compilé par `cc -std=c99 -O2 -Wall -Wextra -Wpedantic -lm`, et exécuté pour
@@ -30,7 +30,7 @@
 //!
 //! ```
 //! mkdir -p /tmp/astre-oracle && cd /tmp/astre-oracle
-//! cp <chemin-vers-le-depot-d-origine>/test3Dterminal/term3d.{c,h} .
+//! cp <chemin-vers-l-oracle-c-d-origine>/term3d.{c,h} .
 //! # ... recopier golden.c depuis l'en-tête de ce fichier ...
 //! cc -std=c99 -O2 -o golden golden.c term3d.c -lm && ./golden
 //! ```
@@ -97,7 +97,7 @@ fn golden_ascii_matches_the_c_oracle() {
     assert_eq!(
         hash_cells(r.cells()),
         0x73e3_5a51_a4b6_0d27,
-        "le CellBuffer ASCII diverge de l'oracle C (test3Dterminal/ gelé)"
+        "le CellBuffer ASCII diverge de l'oracle C (gelé)"
     );
 }
 
@@ -108,7 +108,7 @@ fn golden_braille_matches_the_c_oracle() {
     assert_eq!(
         hash_cells(r.cells()),
         0x62e7_7785_a161_ae81,
-        "le CellBuffer Braille diverge de l'oracle C (test3Dterminal/ gelé)"
+        "le CellBuffer Braille diverge de l'oracle C (gelé)"
     );
 }
 
@@ -126,7 +126,7 @@ fn golden_hud_matches_the_c_oracle() {
     assert_eq!(
         hash_cells(r.cells()),
         0x616c_35d2_dd6e_6620,
-        "le CellBuffer HUD diverge de l'oracle C (test3Dterminal/ gelé)"
+        "le CellBuffer HUD diverge de l'oracle C (gelé)"
     );
 }
 

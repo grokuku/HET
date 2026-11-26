@@ -9,7 +9,7 @@
 //! 3. `--plain` reste réservé à `--snapshot`.
 //!
 //! Le mode interactif n'est pas testé ici (pas de TTY en CI, §H.6) : il est couvert par
-//! les tests unitaires de `het-app` (Sim, overlay) et de `het-term` (encodeur ANSI).
+//! les tests unitaires de `het-app` (Sim, HUD) et de `het-term` (encodeur ANSI).
 
 // Les lints du workspace interdisent `expect`/`unwrap` hors tests ; dans un test,
 // paniquer sur un échec est précisément le comportement attendu.

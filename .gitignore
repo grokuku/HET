@@ -1,11 +1,15 @@
-# Sorties Cargo (§B.4)
+# Sorties Cargo
 /target/
 
-# Coquille web (Phase 3) — sorties de build, jamais versionnées.
+# Coquille web — sorties de build, jamais versionnées.
 web/node_modules/
 web/dist/
 web/pkg/
 
+# Registre Cargo local (voir .cargo/config.toml.exemple)
+/.cargo/config.toml
+
 # Divers
 *.log
+*.rs.bk
 .DS_Store

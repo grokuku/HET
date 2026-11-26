@@ -17,8 +17,11 @@ python3 -m http.server 8000 --directory web # ou : npx serve web
 
 Puis ouvrir <http://localhost:8000/>. `npm run build` enchaîne :
 
-1. `wasm-pack build --release --target web ../crates/het-web --out-dir pkg`
-   → `web/pkg/het_web.js`, `het_web_bg.wasm`, `het_web.d.ts` ;
+1. `wasm-pack build --release --target web ../crates/het-demo --out-dir ../../web/pkg`
+   (lancé depuis `web/` ; `--out-dir` est relatif au crate)
+   → `web/pkg/het_demo.js`, `het_demo_bg.wasm`, `het_demo.d.ts`
+   (le shim `#[wasm_bindgen]` vit dans `crates/het-demo/src/wasm.rs`, l'ABI
+   générique dans `crates/het-web`) ;
 2. `tsc -p tsconfig.json` → `web/dist/*.js` (les `.ts` restent dans `src/`).
 
 > Tout serveur statique convient. `python3 -m http.server` ne connaît pas le type MIME
@@ -29,10 +32,10 @@ Puis ouvrir <http://localhost:8000/>. `npm run build` enchaîne :
 ### Construction manuelle du wasm (si `wasm-pack` est absent)
 
 ```sh
-cargo build --release --target wasm32-unknown-unknown -p het-web
+cargo build --release --target wasm32-unknown-unknown -p het-demo
 # puis, avec le CLI wasm-bindgen de la MÊME version que la crate :
 wasm-bindgen --target web --out-dir web/pkg \
-  target/wasm32-unknown-unknown/release/het_web.wasm
+  target/wasm32-unknown-unknown/release/het_demo.wasm
 ```
 
 `wasm-pack` télécharge ce CLI automatiquement. Version épinglée : `wasm-bindgen =

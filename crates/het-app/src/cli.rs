@@ -172,21 +172,16 @@ impl fmt::Display for CliError {
 
 impl std::error::Error for CliError {}
 
-/// Nom de la commande affiché dans l'aide (parité `ASTRE_COMMAND` du C).
-#[cfg(windows)]
-pub const COMMAND: &str = ".\\het-demo.exe";
-/// Nom de la commande affiché dans l'aide.
-#[cfg(not(windows))]
-pub const COMMAND: &str = "./het-demo";
-
 /// Texte d'aide (`demo.c:usage`), complété de `--tick-hz` propre au portage.
-pub const USAGE: &str = concat!(
-    "ASTRE - demonstration 3D pour terminal\n",
-    "Usage : ./het-demo [--mode ascii|braille] [--palette rgb|256] [--fps 1..120]\n",
-    "                [--cell-aspect largeur/hauteur] [--no-hud] [--tick-hz 10..240]\n",
-    "         ./het-demo --snapshot [--size 120x40] [--time secondes] [--plain]\n",
-    "Touches : fleches, +/-, Espace, M, P (performances), Tab, R, H, Q.\n",
-);
+///
+/// `program` est le nom invoqué (ex. `"het-demo"`) : sans chemin codé en dur, le même
+/// texte sert le binaire natif quel que soit le répertoire d'installation.
+#[must_use]
+pub fn usage(program: &str) -> String {
+    format!(
+        "ASTRE - demonstration 3D pour terminal\nUsage : {program} [--mode ascii|braille] [--palette rgb|256] [--fps 1..120]\n                [--cell-aspect largeur/hauteur] [--no-hud] [--tick-hz 10..240]\n         {program} --snapshot [--size 120x40] [--time secondes] [--plain]\nTouches : fleches, +/-, Espace, M, P (performances), Tab, R, H, Q.\n"
+    )
+}
 
 /// Résultat de l'analyse : options à exécuter ou aide à afficher.
 #[derive(Clone, Debug, PartialEq)]
