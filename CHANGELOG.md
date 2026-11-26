@@ -28,4 +28,4 @@ la version suit [SemVer](https://semver.org/lang/fr/) (tant que le projet est en
 - Métadonnées Cargo workspace (`homepage`, `documentation`, `keywords`,
   `categories`, `readme`) et `.cargo/config.toml.exemple` pour le `[patch]` local.
 
-[0.1.0]: https://github.com/grokuku/HET/releases/tag/v0.1.0
+[0.1.0]: https://github.com/grokuku/HET/commit/dbac58063dd32997cedbe5b3cee83a2abc37c50d

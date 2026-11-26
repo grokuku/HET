@@ -16,7 +16,7 @@ uniquement.
 ## Statut
 
 **v0.1.0 — pré-1.0.** L'API n'est pas stable : toute version `0.x` peut casser
-la compatibilité. Épinglez un tag exact.
+la compatibilité. Épinglez une révision exacte (`rev`).
 
 ## Arborescence
 
@@ -72,13 +72,18 @@ et ouvrir <http://localhost:8000/>. Détails : [web/README.md](web/README.md).
 ## Consommer HET
 
 HET n'est pas encore publié sur crates.io : la consommation se fait par dépendance
-Git, épinglée sur un tag semver :
+Git, épinglée sur une révision (`rev`) — aujourd'hui la pointe de `main`.
+Des tags semver `vX.Y.Z` viendront avec la stabilisation de l'API ; il n'y a **rien
+à créer ni à pousser** pour consommer HET dès maintenant :
 
 ```toml
 [dependencies]
-het-app = { git = "https://github.com/grokuku/HET", tag = "v0.1.0" }
-het-core = { git = "https://github.com/grokuku/HET", tag = "v0.1.0" }
+het-app = { git = "https://github.com/grokuku/HET", rev = "dbac58063dd32997cedbe5b3cee83a2abc37c50d" }
+het-core = { git = "https://github.com/grokuku/HET", rev = "dbac58063dd32997cedbe5b3cee83a2abc37c50d" }
 ```
+
+Pour récupérer une version plus récente du moteur, changez le `rev` ci-dessus
+(c'est le seul endroit à modifier).
 
 En développement, pour tester des modifications **locales** de HET depuis ton
 propre workspace, utilise un `[patch]` dans ton `.cargo/config.toml` — voir
@@ -114,10 +119,10 @@ moteur), `tick` (pas fixe) et `drain_audio` (événements audio sortants). Voir
 
 ## Politique de version
 
-- Semver, tags `vX.Y.Z` sur le dépôt.
+- Semver ; les tags `vX.Y.Z` viendront avec la stabilisation (d'ici là : `rev`).
 - En `0.x`, une version mineure peut casser l'API (pré-1.0).
 - `1.0.0` marquera la stabilité de l'API publique (`het-core`, `het-app`).
-- Publication crates.io envisagée après stabilisation ; d'ici là : tags git uniquement.
+- Publication crates.io envisagée après stabilisation ; d'ici là : dépendances git épinglées par `rev`.
 
 ## Licence
 

@@ -227,8 +227,9 @@ Pas de publication crates.io en CI à ce stade (décision explicite requise).
 
 1. **Stabilité API** — geler `het-core`/`het-app` (trait `Scene`, `Presenter`,
    ABI wasm) en vue d'un `1.0.0` semver ; jusque-là, toute mineure peut casser.
-2. **Publication crates.io** — après `1.0.0`, en workflow séparé déclenché par
-   tag `v*` ; aujourd'hui : tags git uniquement.
+2. **Publication crates.io** — après `1.0.0`, en workflow séparé déclenché par un
+   tag `v*` ; aujourd'hui : dépendances git épinglées par `rev` (les tags semver
+   viendront avec la stabilisation).
 3. **Backend audio** — `cpal` (natif) et WebAudio (web), au premier besoin réel
    d'un jeu ; la couture (`AudioEvent`/`AudioSink`) ne bougera pas.
 4. **Diff GPU** — la coquille web re-uploade tout l'atlas de cellules par frame

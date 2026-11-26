@@ -1,0 +1,28 @@
+# het-probe — sonde visuelle interactive pour le moteur HET.
+#
+# Affiche une grille de pixels de test dans le terminal selon trois modes de
+# rastérisation (plein / demi-bloc / braille) pour juger visuellement le rendu.
+# Binaire autonome : ne modifie aucun comportement des crates existantes.
+[package]
+name = "het-probe"
+description = "HET — sonde visuelle : grille de pixels de test (full / half / braille) dans le terminal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "het-probe"
+path = "src/main.rs"
+
+[dependencies]
+het-core.workspace = true
+het-term.workspace = true
+# `het-term` expose `poll_key() -> het_app::KeyCode` : la dépendance directe est
+# nécessaire pour nommer le type retour (même raison que het-native).
+het-app.workspace = true
+
+[lints]
+workspace = true

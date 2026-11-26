@@ -46,6 +46,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "het-probe"
+version = "0.1.0"
+dependencies = [
+ "het-app",
+ "het-core",
+ "het-term",
+]
+
+[[package]]
 name = "het-term"
 version = "0.1.0"
 dependencies = [

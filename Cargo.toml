@@ -9,6 +9,7 @@ members = [
     "crates/het-term",
     "crates/het-native",
     "crates/het-web",
+    "crates/het-probe",
 ]
 
 [workspace.package]
